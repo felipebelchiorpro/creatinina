@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Laboratório Municipal - Calculadora de TFG</title>
+  <link rel="icon" type="image/svg+xml" href="favicon.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+</head>
+
+<body>
+  <div class="dashboard-container">
+    <header class="app-header">
+      <div class="header-content">
+        <div class="logo-area">
+          <svg width="32" height="32" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <path
+              d="M12 2C6.48 2 2 6.48 2 12C2 17.52 6.48 22 12 22C17.52 22 22 17.52 22 12C22 6.48 17.52 2 12 2ZM11 19.93C7.05 19.43 4 16.05 4 12C4 7.95 7.05 4.57 11 4.07V19.93ZM13 4.07C16.95 4.57 20 7.95 20 12C20 16.05 16.95 19.43 13 19.93V4.07Z"
+              fill="var(--primary-color)" />
+          </svg>
+          <h1>Laboratório Municipal</h1>
+        </div>
+        <p class="subtitle">Taxa de Filtração Glomerular (CKD-EPI 2021)</p>
+      </div>
+    </header>
+
+    <main class="calculator-grid">
+      <section class="input-section card">
+        <h2>Parâmetros</h2>
+
+        <form id="calculator-form">
+          <div class="form-group">
+            <label>Sexo Biológico</label>
+            <div class="toggle-group">
+              <input type="radio" id="sexo-m" name="sexo" value="M">
+              <label for="sexo-m" class="toggle-btn">Masculino</label>
+
+              <input type="radio" id="sexo-f" name="sexo" value="F" checked>
+              <label for="sexo-f" class="toggle-btn">Feminino</label>
+            </div>
+          </div>
+
+          <div class="form-group-row">
+            <div class="form-group flex-1">
+              <label for="nascimento">Mês/Ano de Nasc. (Opcional)</label>
+              <input type="text" id="nascimento" name="nascimento" class="dynamic-input" placeholder="Ex: 10/2003"
+                maxlength="7">
+            </div>
+
+            <div class="form-group flex-1">
+              <label for="idade">Idade (anos)</label>
+              <input type="number" id="idade" name="idade" min="18" max="120" step="1" required placeholder="Ex: 55">
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label for="creatinina">Creatinina Sérica (mg/dL)</label>
+            <input type="text" id="creatinina" name="creatinina" class="dynamic-input" required placeholder="Ex: 1.10">
+          </div>
+
+          <button type="submit" class="btn-calculate">Calcular TFG</button>
+        </form>
+      </section>
+
+      <section class="result-section card" id="result-card">
+        <div class="result-placeholder">
+          <p>Preencha os dados e calcule para ver o resultado</p>
+        </div>
+
+        <div class="result-content hidden" id="result-content">
+          <span class="result-label">Taxa de Filtração Glomerular Estimada</span>
+          <div class="gfr-value-container">
+            <span class="gfr-value" id="gfr-value">--</span>
+            <span class="gfr-unit">mL/min/1,73m²</span>
+          </div>
+
+          <div class="classification-box" id="classification-box">
+            <span class="stage-label" id="stage-label">--</span>
+            <span class="stage-desc" id="stage-desc">--</span>
+          </div>
+
+          <div class="kdigo-info">
+            <p>A classificação é baseada nas diretrizes KDIGO (Kidney Disease: Improving Global Outcomes).</p>
+          </div>
+
+          <button id="btn-copy" class="btn-copy">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+              <path
+                d="M16 1H4C2.9 1 2 1.9 2 3V17H4V3H16V1ZM19 5H8C6.9 5 6 5.9 6 7V21C6 22.1 6.9 23 8 23H19C20.1 23 21 22.1 21 21V7C21 5.9 20.1 5 19 5ZM19 21H8V7H19V21Z"
+                fill="currentColor" />
+            </svg>
+            Copiar para o Laudo
+          </button>
+        </div>
+      </section>
+    </main>
+
+    <footer class="app-footer">
+      <p>Estimativa baseada na equação CKD-EPI 2021 (padrão sem raça).</p>
+      <p>Todos os direitos reservados para Grupo Belchior Venture Investimentos LTDA</p>
+    </footer>
+  </div>
+  <script src="script.js"></script>
+</body>
+
+</html>
