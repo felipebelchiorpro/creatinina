@@ -1,15 +1,27 @@
 document.addEventListener('DOMContentLoaded', () => {
+    // Elementos do Formulário
     const form = document.getElementById('calculator-form');
     const resultCard = document.getElementById('result-card');
     const resultPlaceholder = document.querySelector('.result-placeholder');
     const resultContent = document.getElementById('result-content');
+    
+    // Displays
     const gfrValueEl = document.getElementById('gfr-value');
     const stageLabelEl = document.getElementById('stage-label');
     const stageDescEl = document.getElementById('stage-desc');
+    
+    // Inputs
     const nascimentoInput = document.getElementById('nascimento');
     const idadeInput = document.getElementById('idade');
+    const creatininaInput = document.getElementById('creatinina');
 
-    // Auto-calculate age based on month/year selected
+    // Estados locais
+    let currentGfrData = null;
+
+    // Focar no campo de nascimento para produtividade imediata
+    if (nascimentoInput) nascimentoInput.focus();
+
+    // Lógica de cálculo da Idade através do Mês/Ano de nascimento
     if (nascimentoInput && idadeInput) {
         nascimentoInput.addEventListener('input', (e) => {
             let val = e.target.value.replace(/\D/g, '');
@@ -37,54 +49,84 @@ document.addEventListener('DOMContentLoaded', () => {
                     if (age >= 0) {
                         idadeInput.value = age;
                         idadeInput.style.transition = 'background-color 0.3s ease';
-                        idadeInput.style.backgroundColor = '#d1fae5';
+                        idadeInput.style.backgroundColor = 'var(--color-green-bg)';
+                        
                         setTimeout(() => {
                             idadeInput.style.backgroundColor = '';
                         }, 800);
+
+                        // Disparar cálculo com a nova idade
+                        triggerLiveCalculation();
+
+                        // Otimização de teclado: focar automaticamente na creatinina após autocalcular a idade
+                        if (creatininaInput) {
+                            setTimeout(() => creatininaInput.focus(), 100);
+                        }
                     }
                 }
             }
         });
     }
 
-    // Prevent invalid characters on Creatinine input
-    const creatininaInput = document.getElementById('creatinina');
+    // Formatar entrada de Creatinina (Ex: auto formatar '122' para '1,22')
     if (creatininaInput) {
         creatininaInput.addEventListener('input', (e) => {
-            // Allow only numbers, dot and comma
             let val = e.target.value.replace(/[^0-9.,]/g, '');
 
-            // Prevent multiple dots/commas
+            // Prevenir múltiplos pontos/vírgulas
             const matches = val.match(/[.,]/g);
             if (matches && matches.length > 1) {
                 val = val.slice(0, -1);
             }
 
-            // Auto format '122' to '1,22'
-            // Only apply if there is no comma/dot yet and length is exactly 3
+            // Formatação automática para 3 caracteres sem pontuação (Ex: 125 -> 1,25)
             if (val.length === 3 && !val.includes(',') && !val.includes('.')) {
                 val = val.substring(0, 1) + ',' + val.substring(1);
             }
 
             e.target.value = val;
+            triggerLiveCalculation();
         });
     }
 
-    form.addEventListener('submit', (e) => {
-        e.preventDefault();
+    // Registrar observadores de eventos para idade
+    if (idadeInput) {
+        idadeInput.addEventListener('input', () => {
+            triggerLiveCalculation();
+        });
+    }
 
-        // Get form values
-        const sexo = form.elements['sexo'].value; // 'F' or 'M'
-        const idade = parseInt(form.elements['idade'].value, 10);
+    // Registrar observadores de eventos para sexo
+    const sexRadios = document.getElementsByName('sexo');
+    sexRadios.forEach(radio => {
+        radio.addEventListener('change', () => {
+            triggerLiveCalculation();
+        });
+    });
 
-        // Handle comma or dot for Creatinine
-        let crRaw = form.elements['creatinina'].value;
+    // Função que dispara o cálculo dinâmico da TFG e atualiza a UI
+    function triggerLiveCalculation() {
+        const sexoEl = form.querySelector('input[name="sexo"]:checked');
+        if (!sexoEl) return;
+        
+        const sexo = sexoEl.value; // 'F' ou 'M'
+        const idade = parseInt(idadeInput.value, 10);
+        let crRaw = creatininaInput.value;
         crRaw = crRaw.replace(',', '.');
         const cr = parseFloat(crRaw);
 
-        if (isNaN(idade) || isNaN(cr) || cr <= 0) return;
+        if (isNaN(idade) || isNaN(cr) || cr <= 0) {
+            // Se os dados estiverem incompletos, reverter visual para o placeholder
+            if (resultPlaceholder.classList.contains('hidden')) {
+                resultContent.classList.add('hidden');
+                resultPlaceholder.classList.remove('hidden');
+                resultCard.classList.remove('state-green', 'state-yellow', 'state-orange', 'state-red');
+            }
+            currentGfrData = null;
+            return;
+        }
 
-        // Calculate GFR (CKD-EPI 2021)
+        // Lógica da Fórmula CKD-EPI 2021 (padrão sem raça)
         let kappa, alpha, sexMultiplier;
 
         if (sexo === 'F') {
@@ -102,10 +144,9 @@ document.addEventListener('DOMContentLoaded', () => {
         const maxRatio = Math.max(ratio, 1);
 
         const gfr = 142 * Math.pow(minRatio, alpha) * Math.pow(maxRatio, -1.200) * Math.pow(0.9938, idade) * sexMultiplier;
-
         const roundedGfr = gfr.toFixed(1);
 
-        // Determine KDIGO Classification and Color State
+        // Estágios KDIGO e Cores Visuais correspondentes
         let stageCode, stageDesc, colorState;
 
         if (gfr >= 90) {
@@ -113,96 +154,111 @@ document.addEventListener('DOMContentLoaded', () => {
             stageDesc = 'Normal ou elevada';
             colorState = 'state-green';
         } else if (gfr >= 60) {
-            // 60-89
             stageCode = 'G2';
             stageDesc = 'Levemente diminuída';
             colorState = 'state-yellow';
         } else if (gfr >= 45) {
-            // 45-59
             stageCode = 'G3a';
             stageDesc = 'Diminuída de forma leve a moderada';
             colorState = 'state-orange';
         } else if (gfr >= 30) {
-            // 30-44
             stageCode = 'G3b';
             stageDesc = 'Diminuída de forma moderada a grave';
             colorState = 'state-orange';
         } else if (gfr >= 15) {
-            // 15-29
             stageCode = 'G4';
             stageDesc = 'Severamente diminuída';
             colorState = 'state-red';
         } else {
-            // < 15
             stageCode = 'G5';
             stageDesc = 'Falência renal';
             colorState = 'state-red';
         }
 
-        // Update UI
-        // Animate the number change
-        animateValue(gfrValueEl, parseFloat(gfrValueEl.textContent) || 0, parseFloat(roundedGfr), 600);
+        // Salvar detalhes atuais do cálculo
+        currentGfrData = {
+            sexo: sexo === 'M' ? 'Masculino' : 'Feminino',
+            sexoCode: sexo,
+            idade: idade,
+            creatinina: cr,
+            gfr: roundedGfr,
+            stage: stageCode,
+            stageDesc: stageDesc,
+            colorState: colorState
+        };
 
+        // Atualizar UI com o valor numérico (animado) e classificação
+        animateValue(gfrValueEl, parseFloat(gfrValueEl.textContent) || 0, parseFloat(roundedGfr), 450);
+        
         stageLabelEl.textContent = `Estágio ${stageCode}`;
         stageDescEl.textContent = stageDesc;
 
-        // Reset and apply card classes
+        // Atualizar estilos de borda do Card de Resultados
         resultCard.classList.remove('state-green', 'state-yellow', 'state-orange', 'state-red');
+        resultCard.classList.add(colorState);
 
-        // Slight delay to allow reflow and animation
-        setTimeout(() => {
-            resultCard.classList.add(colorState);
-        }, 50);
-
-        // Toggle visibility
-        if (!resultPlaceholder.classList.contains('hidden')) {
+        // Alternar placeholders
+        if (resultPlaceholder.classList.contains('hidden') === false) {
             resultPlaceholder.classList.add('hidden');
             resultContent.classList.remove('hidden');
         }
-
-        // Prepare text for Clipboard
-        window.currentReportText = `TFG Estimada: ${roundedGfr} mL/min/1,73m² (Fórmula CKD-EPI 2021)\nEstágio KDIGO: ${stageCode} (${stageDesc})\nParâmetros utilizados: Sexo ${sexo === 'M' ? 'Masculino' : 'Feminino'}, Idade ${idade} anos, Creatinina Sérica ${cr.toFixed(2)} mg/dL.`;
-    });
-
-    // Copy to clipboard logic
-    const copyBtn = document.getElementById('btn-copy');
-    if (copyBtn) {
-        copyBtn.addEventListener('click', async () => {
-            if (!window.currentReportText) return;
-
-            try {
-                await navigator.clipboard.writeText(window.currentReportText);
-                const originalText = copyBtn.innerHTML;
-                copyBtn.innerHTML = `
-                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-                        <path d="M9 16.17L4.83 12L3.41 13.41L9 19L21 7L19.59 5.59L9 16.17Z" fill="currentColor"/>
-                    </svg>
-                    Copiado!
-                `;
-                copyBtn.style.backgroundColor = 'var(--color-green)';
-                copyBtn.style.color = 'white';
-                copyBtn.style.borderColor = 'var(--color-green)';
-
-                setTimeout(() => {
-                    copyBtn.innerHTML = originalText;
-                    copyBtn.style.backgroundColor = '';
-                    copyBtn.style.color = '';
-                    copyBtn.style.borderColor = '';
-                }, 2000);
-            } catch (err) {
-                console.error('Falha ao copiar:', err);
-                alert('Não foi possível copiar o texto automaticamente.');
-            }
-        });
     }
 
-    // Simple number animation function
+    // Lógica do formulário submit
+    form.addEventListener('submit', (e) => {
+        e.preventDefault();
+    });
+
+    // Limpar o formulário e redefinir a UI
+    function clearForm() {
+        form.reset();
+        document.getElementById('sexo-f').checked = true;
+        
+        resultContent.classList.add('hidden');
+        resultPlaceholder.classList.remove('hidden');
+        resultCard.classList.remove('state-green', 'state-yellow', 'state-orange', 'state-red');
+        
+        currentGfrData = null;
+        
+        idadeInput.style.backgroundColor = '';
+        if (nascimentoInput) nascimentoInput.focus();
+    }
+
+    // Atalhos Globais de Teclado
+    document.addEventListener('keydown', (e) => {
+        const activeEl = document.activeElement;
+        const activeTag = activeEl ? activeEl.tagName.toLowerCase() : '';
+
+        // Pressionar M ou F a qualquer momento altera o sexo biológico instantaneamente
+        if (e.key.toLowerCase() === 'm' && !e.ctrlKey && !e.altKey && !e.metaKey) {
+            const radioM = document.getElementById('sexo-m');
+            if (radioM) {
+                radioM.checked = true;
+                triggerLiveCalculation();
+                e.preventDefault();
+            }
+        } else if (e.key.toLowerCase() === 'f' && !e.ctrlKey && !e.altKey && !e.metaKey) {
+            const radioF = document.getElementById('sexo-f');
+            if (radioF) {
+                radioF.checked = true;
+                triggerLiveCalculation();
+                e.preventDefault();
+            }
+        }
+
+        // ESC limpa os campos e foca para o próximo paciente
+        if (e.key === 'Escape') {
+            e.preventDefault();
+            clearForm();
+        }
+    });
+
+    // Função de animação fluida para números de TFG
     function animateValue(obj, start, end, duration) {
         let startTimestamp = null;
         const step = (timestamp) => {
             if (!startTimestamp) startTimestamp = timestamp;
             const progress = Math.min((timestamp - startTimestamp) / duration, 1);
-            // Ease out cubic
             const easeProgress = 1 - Math.pow(1 - progress, 3);
             const currentVal = (start + (end - start) * easeProgress).toFixed(1);
             obj.innerHTML = currentVal;
